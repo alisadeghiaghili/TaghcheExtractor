@@ -3,7 +3,7 @@
 [![Build](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml/badge.svg)](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](requirements.txt)
-[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-blue.svg)](CHANGELOG.md)
+[![Version 2.1.0](https://img.shields.io/badge/version-2.1.0-blue.svg)](CHANGELOG.md)
 
 [English](README.md) | **فارسی** | [Deutsch](README.de.md)
 
@@ -35,7 +35,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-<p dir="rtl" align="right">پنجره برنامه باز می‌شود. به‌عنوان جایگزین می‌توانید artifact به نام <code>TaghcheExtractor-windows-x64</code> را که CI برای آخرین کامیت <bdi dir="ltr">main</bdi> می‌سازد دانلود کنید: یک فایل zip شامل exe مستقل به‌همراه یک پوشه Firefox قابل‌حمل. آن را هر جا باز کنید و <code>TaghcheExtractor.exe</code> را اجرا کنید (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید).</p>
+<p dir="rtl" align="right">پنجره برنامه باز می‌شود. به‌عنوان جایگزین می‌توانید فایل <code>TaghcheExtractor-windows-x64.zip</code> پیوست‌شده به <a href="https://github.com/alisadeghiaghili/TaghcheExtractor/releases/latest">آخرین ریلیز</a> (یا artifact ساخته‌شده در CI برای آخرین کامیت <bdi dir="ltr">main</bdi>) را دانلود کنید: یک zip شامل exe مستقل به‌همراه یک پوشه Firefox قابل‌حمل. آن را هر جا باز کنید و <code>TaghcheExtractor.exe</code> را اجرا کنید (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید).</p>
 
 <h2 dir="rtl" align="right">طرز استفاده</h2>
 

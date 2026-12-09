@@ -3,7 +3,7 @@
 [![Build](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml/badge.svg)](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](requirements.txt)
-[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-blue.svg)](CHANGELOG.md)
+[![Version 2.1.0](https://img.shields.io/badge/version-2.1.0-blue.svg)](CHANGELOG.md)
 
 [English](README.md) | [فارسی](README.fa.md) | **Deutsch**
 
@@ -49,8 +49,10 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Alternativ können Sie das von CI für den letzten `main`-Commit gebaute
-Artifact `TaghcheExtractor-windows-x64` herunterladen: ein zip mit der
+Alternativ können Sie die an den
+[latest release](https://github.com/alisadeghiaghili/TaghcheExtractor/releases/latest)
+angehängte Datei `TaghcheExtractor-windows-x64.zip` (oder das von CI für den
+letzten `main`-Commit gebaute Artifact) herunterladen: ein zip mit der
 selbstenthaltenden `.exe` plus einem portablen Firefox-Ordner. Entpacken Sie
 es beliebig und starten Sie `TaghcheExtractor.exe` (siehe
 [Entwicklung und Build](#entwicklung-und-build)).
