@@ -35,7 +35,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-<p dir="rtl" align="right">پنجره برنامه باز می‌شود. به‌عنوان جایگزین می‌توانید فایل <code>TaghcheExtractor-windows-x64.zip</code> پیوست‌شده به <a href="https://github.com/alisadeghiaghili/TaghcheExtractor/releases/latest">آخرین ریلیز</a> (یا artifact ساخته‌شده در CI برای آخرین کامیت <bdi dir="ltr">main</bdi>) را دانلود کنید: یک zip شامل exe مستقل به‌همراه یک پوشه Firefox قابل‌حمل. آن را هر جا باز کنید و <code>TaghcheExtractor.exe</code> را اجرا کنید (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید).</p>
+<p dir="rtl" align="right">پنجره برنامه باز می‌شود. به‌عنوان جایگزین می‌توانید فایل <code>TaghcheExtractor-windows-x64.zip</code> پیوست‌شده به <a href="https://github.com/alisadeghiaghili/TaghcheExtractor/releases/latest">آخرین ریلیز</a> (یا artifact ساخته‌شده در CI برای آخرین کامیت <bdi dir="ltr">main</bdi>) را دانلود کنید: یک zip شامل exe مستقل به‌همراه یک پوشه Firefox قابل‌حمل. آن را هر جا باز کنید و <code>TaghcheExtractor.exe</code> را اجرا کنید (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید). فایل تنها <code>TaghcheExtractor.exe</code> هم به‌عنوان asset جدا پیوست شده است؛ برای ماشینی که Firefox از قبل نصب دارد (یا پوشه <code>firefox</code> کنار exe هست) مناسب است و geckodriver را همچنان در خود دارد.</p>
 
 <h2 dir="rtl" align="right">طرز استفاده</h2>
 

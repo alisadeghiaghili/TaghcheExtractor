@@ -55,7 +55,10 @@ angehängte Datei `TaghcheExtractor-windows-x64.zip` (oder das von CI für den
 letzten `main`-Commit gebaute Artifact) herunterladen: ein zip mit der
 selbstenthaltenden `.exe` plus einem portablen Firefox-Ordner. Entpacken Sie
 es beliebig und starten Sie `TaghcheExtractor.exe` (siehe
-[Entwicklung und Build](#entwicklung-und-build)).
+[Entwicklung und Build](#entwicklung-und-build)). Eine standalone
+`TaghcheExtractor.exe` ist zusätzlich als separates Asset angehängt —
+geeignet für Maschinen mit installiertem Firefox (oder einem
+`firefox`-Ordner daneben); sie bündelt weiterhin geckodriver.
 
 ## Verwendung
 

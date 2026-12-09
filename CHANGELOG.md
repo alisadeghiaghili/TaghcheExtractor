@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   release runs on machines without Firefox installed.
 - A clear error message when no Firefox can be found, replacing the raw
   Selenium "unable to find binary" session-creation error.
+- Tag releases now also attach the standalone `TaghcheExtractor.exe` next to
+  the bundle zip, for machines that already have Firefox installed.
 
 ## [2.0.0] - 2026-12-09
 

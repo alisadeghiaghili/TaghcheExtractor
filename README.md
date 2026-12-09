@@ -51,6 +51,9 @@ attached to the [latest release](https://github.com/alisadeghiaghili/TaghcheExtr
 (or the CI artifact built for the latest `main` commit): a zip containing the
 self-contained `.exe` plus a portable Firefox folder. Extract it anywhere and
 run `TaghcheExtractor.exe` (see [Development](#development-and-build)).
+A standalone `TaghcheExtractor.exe` is attached as a separate asset too —
+suitable for machines that already have Firefox installed (or a `firefox`
+folder beside it); it still bundles geckodriver.
 
 ## Using it
 
