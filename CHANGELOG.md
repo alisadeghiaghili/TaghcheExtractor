@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-09
+
+### Fixed
+
+- Firefox detection no longer relies on geckodriver's own default-location
+  probe, which misses per-user and custom-location installs and produced the
+  "unable to find binary" error even though Firefox was installed. The
+  scraper now locates Firefox itself — PATH, then the Windows registry
+  (`SOFTWARE\Mozilla\Mozilla Firefox`), then the standard install
+  directories — and passes the result explicitly as the browser binary.
+  A portable `firefox/` folder next to the executable still takes precedence.
+
 ## [2.1.0] - 2026-12-09
 
 ### Added
