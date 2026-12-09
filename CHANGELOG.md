@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-09
+
+### Changed
+
+- The GUI is now fully Persian with a right-to-left layout (Tahoma, RTL app
+  direction): grouped sections with a header, tooltips on every field,
+  Persian digits in progress/ETA, and scraper status lines translated to
+  Persian in the GUI layer.
+- Settings are grouped: the output folder stands alone, while the technical
+  settings (additional margins, browser window size) moved into a collapsible
+  «تنظیمات پیشرفته» group that is collapsed by default.
+- The Capture button is now a prominent primary action («شروع دریافت») and
+  the window title is Persian.
+
+### Added
+
+- Output-folder validation before a run starts: an empty folder warns, a zero
+  window size warns, and a missing folder offers to be created (instead of
+  failing later inside the scraper).
+- The completion dialog offers «باز کردن پوشهٔ خروجی» and the failure dialog
+  offers «باز کردن فایل گزارش», so recovery paths are one click away.
+- Closing the window during a run now asks for confirmation before cancelling.
+
 ## [2.1.2] - 2026-12-09
 
 ### Added
