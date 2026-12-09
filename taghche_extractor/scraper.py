@@ -1,0 +1,351 @@
+# -*- coding: utf-8 -*-
+"""Selenium capture engine for taaghche.com book pages.
+
+Design notes:
+
+* All site interaction goes through explicit waits (``WebDriverWait``) with
+  bounded timeouts — never fixed sleeps for synchronization. The only sleeps
+  are the deliberate anti-detection delays between pages, and those are
+  cancellation-aware.
+* The loop is resumable: a page whose PNG already exists on disk is skipped
+  instead of being re-captured, so an interrupted run can be continued by
+  simply pressing Capture again.
+* Cancellation is cooperative: ``is_cancelled`` is polled between pages and
+  during every delay, raising ``CaptureCancelled`` promptly.
+"""
+
+from __future__ import annotations
+
+import base64
+import logging
+import os
+import random
+import sys
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Optional
+
+from selenium import webdriver
+from selenium.common.exceptions import (
+    ElementClickInterceptedException,
+    NoSuchElementException,
+    StaleElementReferenceException,
+    WebDriverException,
+)
+from selenium.webdriver.common.by import By
+from selenium.webdriver.firefox.service import Service
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+# Force-bundle the lazily-loaded Firefox/remote driver modules so PyInstaller
+# does not miss them (selenium imports them at runtime via __getattr__).
+import selenium.webdriver.firefox.options as _fo  # noqa: F401
+import selenium.webdriver.firefox.webdriver as _fw  # noqa: F401
+import selenium.webdriver.remote.command as _rc  # noqa: F401
+import selenium.webdriver.remote.errorhandler as _re  # noqa: F401
+import selenium.webdriver.remote.remote_connection as _rconn  # noqa: F401
+import selenium.webdriver.remote.webdriver as _rw  # noqa: F401
+
+from .imaging import Margins, render_canvas
+from .pdf_builder import build_pdf
+
+LOG = logging.getLogger('taghche')
+
+URL = 'https://taaghche.com/'
+CANVAS_SELECTOR = '#canvas0'
+TOTAL_PAGES_SELECTOR = '#totalPages'
+NEXT_BUTTON_ID = '___nextPageMobile'
+
+# The data-URL prefix "data:image/png;base64," is 22 characters long.
+_DATA_URL_PREFIX_LENGTH = 22
+
+
+class CaptureCancelled(Exception):
+    """Raised when the user cancels a running capture."""
+
+
+@dataclass
+class CaptureConfig:
+    """Everything the capture engine needs, in one immutable-per-run object."""
+
+    output_dir: str
+    window_width: int
+    window_height: int
+    additional_margins: Margins = field(default_factory=lambda: Margins(10, 10, 10, 10))
+    original_margins: Margins = field(default_factory=lambda: Margins(26, 21, 29, 11))
+    url: str = URL
+    # Timeout (seconds) for the initial page to reveal its page counter.
+    page_load_timeout: float = 60.0
+    # Timeout (seconds) for per-page elements (canvas, next button).
+    element_timeout: float = 30.0
+    # Deliberate politeness delays between pages (anti-detection).
+    min_delay: float = 0.0
+    max_delay: float = 5.0
+    pause_every: int = 25
+    pause_seconds: float = 15.0
+    dpi: int = 300
+    # Explicit geckodriver; None means "let Selenium Manager find one".
+    geckodriver_path: Optional[str] = None
+
+
+@dataclass
+class RunSummary:
+    total_pages: int
+    captured: int
+    resumed: int
+    elapsed_seconds: float
+    pdf_path: str
+
+    def as_dict(self) -> dict:
+        return {
+            'total_pages': self.total_pages,
+            'captured': self.captured,
+            'resumed': self.resumed,
+            'elapsed_seconds': round(self.elapsed_seconds, 1),
+            'pdf_path': self.pdf_path,
+        }
+
+
+# --------------------------------------------------------------------------
+# geckodriver discovery
+# --------------------------------------------------------------------------
+
+def _find_geckodriver(root: str, max_depth: int = 3) -> Optional[str]:
+    """Return the path of a real geckodriver.exe under ``root``, else None.
+
+    Walks a few levels because the PyInstaller bundle may nest it.
+    """
+    if not root or not os.path.isdir(root):
+        return None
+    direct = os.path.join(root, 'geckodriver.exe')
+    if os.path.isfile(direct):
+        return direct
+    base_len = len(os.path.abspath(root).split(os.sep))
+    for dirpath, _dirs, files in os.walk(root):
+        depth = len(os.path.abspath(dirpath).split(os.sep)) - base_len
+        if depth >= max_depth:
+            _dirs[:] = []
+            continue
+        if 'geckodriver.exe' in files:
+            candidate = os.path.join(dirpath, 'geckodriver.exe')
+            if os.path.isfile(candidate):
+                return candidate
+    return None
+
+
+def resolve_geckodriver() -> Optional[str]:
+    """Find a bundled or local geckodriver, or None for Selenium Manager."""
+    roots: list[str] = []
+    if getattr(sys, 'frozen', False):
+        meipass = getattr(sys, '_MEIPASS', '')
+        if meipass:
+            roots.append(meipass)
+        roots.append(os.path.dirname(sys.executable))
+    roots.append(os.path.dirname(os.path.abspath(__file__)))
+    roots.append(os.getcwd())
+    for root in roots:
+        found = _find_geckodriver(root)
+        if found:
+            return found
+    return None
+
+
+# --------------------------------------------------------------------------
+# the engine
+# --------------------------------------------------------------------------
+
+class TaaghcheScraper:
+    """Drives Firefox through the whole book, one page image at a time."""
+
+    def __init__(self, config: CaptureConfig):
+        self.cfg = config
+
+    # -- public API ---------------------------------------------------------
+
+    def run(
+        self,
+        on_progress: Callable[[int, int], None],
+        on_status: Callable[[str], None],
+        is_cancelled: Callable[[], bool],
+    ) -> RunSummary:
+        """Capture every page and build the PDF.
+
+        ``on_progress(page, total_pages)``, ``on_status(message)`` and
+        ``is_cancelled()`` are plain callables so the GUI thread stays out of
+        this module entirely.
+        """
+        started = time.monotonic()
+        os.makedirs(self.cfg.output_dir, exist_ok=True)
+        LOG.info(
+            'capture started: output_dir=%s size=%dx%d geckodriver=%s',
+            self.cfg.output_dir, self.cfg.window_width, self.cfg.window_height,
+            self.cfg.geckodriver_path or resolve_geckodriver() or '<selenium manager>',
+        )
+
+        driver = self._launch_driver(on_status)
+        captured = resumed = 0
+        page_paths: list[str] = []
+        try:
+            total_pages = self._read_total_pages(driver)
+            on_status(f'Total pages: {total_pages}')
+            LOG.info('total_pages=%d', total_pages)
+
+            for page in range(total_pages + 1):
+                self._raise_if_cancelled(is_cancelled)
+                path = os.path.join(self.cfg.output_dir, f'{page}.png')
+                page_paths.append(path)
+
+                if os.path.isfile(path) and os.path.getsize(path) > 0:
+                    resumed += 1
+                    on_status(f'Page {page}: already captured, resuming')
+                    LOG.info('page %d exists, skipping capture', page)
+                else:
+                    self._capture_page(driver, page, path)
+                    captured += 1
+                on_progress(page, total_pages)
+
+                if page != total_pages:
+                    self._polite_delay(page, is_cancelled)
+                    self._click_next(driver, is_cancelled)
+
+            pdf_path = build_pdf(
+                page_paths,
+                os.path.join(self.cfg.output_dir, 'result.pdf'),
+                dpi=self.cfg.dpi,
+            )
+            elapsed = time.monotonic() - started
+            LOG.info(
+                'capture finished: captured=%d resumed=%d elapsed=%.1fs pdf=%s',
+                captured, resumed, elapsed, pdf_path,
+            )
+            return RunSummary(
+                total_pages=total_pages,
+                captured=captured,
+                resumed=resumed,
+                elapsed_seconds=elapsed,
+                pdf_path=pdf_path,
+            )
+        finally:
+            try:
+                driver.quit()
+            except WebDriverException:
+                pass
+
+    # -- internals ----------------------------------------------------------
+
+    def _launch_driver(self, on_status: Callable[[str], None]) -> webdriver.Firefox:
+        cfg = self.cfg
+        geckodriver = cfg.geckodriver_path or resolve_geckodriver()
+        if geckodriver and os.path.isfile(geckodriver):
+            service = Service(geckodriver)
+            on_status(f'Using geckodriver: {geckodriver}')
+        else:
+            service = Service()
+            on_status('No bundled geckodriver; Selenium Manager will locate one')
+
+        on_status('Launching Firefox...')
+        driver = webdriver.Firefox(service=service)
+        try:
+            LOG.info('Firefox started, version=%s',
+                     driver.capabilities.get('browserVersion'))
+            margins = cfg.original_margins
+            extra = cfg.additional_margins
+            driver.set_window_size(
+                cfg.window_width + margins.left + margins.right + extra.left + extra.right,
+                cfg.window_height + margins.top + margins.bottom + extra.top + extra.bottom,
+            )
+            on_status('Navigating to the site...')
+            driver.get(cfg.url)
+            return driver
+        except Exception:
+            driver.quit()
+            raise
+
+    def _read_total_pages(self, driver: webdriver.Firefox) -> int:
+        """Wait until #totalPages holds a number, then return it."""
+
+        def _ready(d: webdriver.Firefox):
+            try:
+                text = d.find_element(By.CSS_SELECTOR, TOTAL_PAGES_SELECTOR).text.strip()
+            except (NoSuchElementException, StaleElementReferenceException):
+                return False
+            return int(text) if text.isdigit() else False
+
+        try:
+            total = WebDriverWait(
+                driver, self.cfg.page_load_timeout, poll_frequency=1.0,
+            ).until(_ready)
+        except Exception as exc:
+            raise RuntimeError(
+                f'the page counter (#totalPages) never appeared within '
+                f'{self.cfg.page_load_timeout:.0f}s — the site may be down, '
+                f'slow, or its markup may have changed'
+            ) from exc
+        return int(total)
+
+    def _capture_page(self, driver: webdriver.Firefox, page: int, path: str) -> None:
+        LOG.info('page %d: capturing', page)
+        canvas = WebDriverWait(driver, self.cfg.element_timeout).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, CANVAS_SELECTOR)))
+        data_url = driver.execute_script(
+            "return arguments[0].toDataURL('image/png').substring(22);", canvas)
+        png_bytes = base64.b64decode(data_url)
+
+        image = render_canvas(
+            png_bytes,
+            original=self.cfg.original_margins,
+            additional=self.cfg.additional_margins,
+            page_number=page,
+        )
+        image.save(path, dpi=(self.cfg.dpi, self.cfg.dpi))
+        LOG.info('page %d: saved %s', page, path)
+
+    def _click_next(self, driver: webdriver.Firefox, is_cancelled: Callable[[], bool]) -> None:
+        """Click the next-page button, retrying on stale/intercepted elements."""
+        wait = WebDriverWait(driver, self.cfg.element_timeout)
+        last_error: Optional[Exception] = None
+        for attempt in range(3):
+            self._raise_if_cancelled(is_cancelled)
+            try:
+                button = wait.until(
+                    EC.element_to_be_clickable((By.ID, NEXT_BUTTON_ID)))
+                button.click()
+                return
+            except (StaleElementReferenceException, ElementClickInterceptedException) as exc:
+                last_error = exc
+                LOG.warning('next-page click attempt %d failed: %s', attempt + 1, exc)
+                self._sleep(1.0, is_cancelled)
+
+        # Last resort: a synthetic click that bypasses overlays.
+        try:
+            driver.execute_script(
+                f"document.getElementById('{NEXT_BUTTON_ID}').click();")
+            LOG.info('next-page click succeeded via JavaScript fallback')
+            return
+        except WebDriverException as exc:
+            raise RuntimeError(
+                'could not navigate to the next page; the site markup may '
+                'have changed or the session may have been lost'
+            ) from (last_error or exc)
+
+    def _polite_delay(self, page: int, is_cancelled: Callable[[], bool]) -> None:
+        delay = random.uniform(self.cfg.min_delay, self.cfg.max_delay)
+        if self.cfg.pause_every and page % self.cfg.pause_every == 0:
+            delay += self.cfg.pause_seconds
+            LOG.info('page %d: extra %ss pause', page, self.cfg.pause_seconds)
+        self._sleep(delay, is_cancelled)
+
+    def _sleep(self, seconds: float, is_cancelled: Callable[[], bool]) -> None:
+        """Sleep in small slices so cancellation stays responsive."""
+        deadline = time.monotonic() + seconds
+        while True:
+            self._raise_if_cancelled(is_cancelled)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(remaining, 0.25))
+
+    @staticmethod
+    def _raise_if_cancelled(is_cancelled: Callable[[], bool]) -> None:
+        if is_cancelled():
+            raise CaptureCancelled()

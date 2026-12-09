@@ -3,6 +3,7 @@ __pycache__/
 geckodriver.exe
 build/
 dist/
-*.spec
 *.log
 taghche_debug.log
+# The .spec file is the build definition and IS tracked on purpose.
+!TaghcheExtractor.spec

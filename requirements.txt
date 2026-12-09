@@ -1,0 +1,8 @@
+# Runtime dependencies (pinned to the versions this project is built and tested with).
+selenium==4.49.0
+PyQt5==5.15.11
+Pillow==12.0.0
+img2pdf==0.6.3
+
+# Build tooling (only needed to rebuild dist/TaghcheExtractor.exe):
+pyinstaller==6.22.3
