@@ -5,6 +5,33 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-12-09
+
+### Fixed
+
+- The next-page click no longer dies with a raw
+  `ElementNotInteractableException` when the site's pager arrow
+  (`#___nextPageMobile`) cannot be natively clicked — off-screen in the
+  mobile layout or covered by an overlay. Each round now tries a native
+  click (after scrolling the button into view) and then a scripted click,
+  and a click only counts as success once the reading canvas actually
+  changes. A click the site silently swallows is retried with the next
+  strategy instead of saving the wrong page; after all attempts fail, the
+  error lists the candidate navigation controls.
+- A lost WebDriver session (e.g. `InvalidSessionIdException` after a browser
+  crash or a second app instance) no longer aborts the run with a traceback:
+  the browser is restarted (up to twice) and the capture resumes from the
+  current page — pages already on disk are kept.
+
+### Added
+
+- Single-instance guard: launching a second copy of TaghcheExtractor now
+  shows a message instead of running two captures that fight over the same
+  output folder and Firefox installation (the root cause of the
+  session-death runs in the 2.2.1 logs).
+- Smoke tests for the not-interactable pager arrow, the stuck-reader error,
+  and session-loss detection.
+
 ## [2.2.1] - 2026-12-09
 
 ### Fixed
