@@ -1,0 +1,81 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - 2026-12-09
+
+A full rewrite: the monolithic script became a modular package with a
+non-blocking GUI, cancellation, and resumable runs.
+
+### Added
+
+- Modular `taghche_extractor` package with separated responsibilities:
+  `scraper.py` (Selenium engine), `imaging.py` (page processing),
+  `pdf_builder.py` (PDF assembly), `gui.py` (Qt front-end).
+- Capture runs on a background `QThread`; the window stays responsive and a
+  **Cancel** button stops the run cooperatively, even mid-delay.
+- **Resumable runs**: pages whose PNG already exists in the output folder are
+  skipped, so an interrupted capture continues where it stopped.
+- Measured ETA computed from the average of the last 10 page timings.
+- PDF assembly via `img2pdf` (lossless, flat memory) with an automatic Pillow
+  fallback when `img2pdf` is not installed.
+- Settings persistence (output folder, margins, window size) via `QSettings`.
+- Offline smoke tests (`tests/test_smoke.py`) covering imaging and PDF output.
+- `requirements.txt` with pinned dependency versions.
+- Portable PyInstaller spec that resolves geckodriver from the current user's
+  Selenium cache instead of a hard-coded personal path.
+- GitHub Actions CI (`.github/workflows/build.yml`) that runs the smoke tests
+  and builds `dist/TaghcheExtractor.exe` on every push, uploading it as an
+  artifact.
+
+### Changed
+
+- All site synchronization now uses explicit `WebDriverWait` timeouts instead
+  of fixed sleeps; the only sleeps left are the deliberate inter-page delays,
+  which are cancellation-aware.
+- Next-page clicking retries on stale/intercepted elements and falls back to
+  a synthetic JavaScript click.
+- Margin semantics cleaned up: the original margins are trimmed from all four
+  sides and the additional margins are added back as white padding (the old
+  code trimmed only left/top and double-counted the paste offset).
+- Page numbers are stamped with a real TTF font (Arial/Tahoma/Segoe UI with
+  fallback) instead of the tiny default bitmap font.
+- Logging moved to the standard `logging` module with a file handler next to
+  the executable and a console handler in source runs.
+
+### Fixed
+
+- Data-URL prefix length corrected from 21 to 22 characters (the old value
+  only worked because `base64` silently ignored the leftover comma).
+- Crash on canvases without an alpha channel when building the paste mask.
+- Fake ETA formula (`5 s × remaining pages`) replaced with measured timings.
+
+### Removed
+
+- The monolithic `extractor.py` (recoverable from git history).
+- The keep-everything-in-memory image list used for the old PDF path.
+
+## [1.0.0] - 2026-09-20
+
+Retroactive summary of the untagged 2023–2026 history (first commit
+2023-09-11, last 1.x commit `74c0851` on 2026-09-20).
+
+### Added
+
+- Initial page-capture script for taaghche.com (2023-09-11).
+- PyQt5 GUI with progress bar (2023-09-11).
+- Page numbers drawn onto captured images (2023-09-12).
+- Grayscale output (2023-09-13).
+- Single-PDF assembly of all captured pages.
+- Bundled geckodriver and configurable output folder (2026-09-19).
+- Debug logging to `taghche_debug.log` plus `faulthandler` crash capture.
+
+### Fixed
+
+- Runtime crashes and PDF/grayscale output bugs (2026-09-19).
+- geckodriver lookup inside the frozen PyInstaller bundle (2026-09-20).
+- PyInstaller missing Selenium's lazily loaded Firefox/remote modules
+  (2026-09-20).
