@@ -20,8 +20,14 @@ import base64
 import logging
 import os
 import random
+import shutil
 import sys
 import time
+
+try:  # Windows-only; other platforms fall back to directory probing.
+    import winreg
+except ImportError:  # pragma: no cover
+    winreg = None
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -154,6 +160,71 @@ def resolve_geckodriver() -> Optional[str]:
     return None
 
 
+def _firefox_from_registry() -> Optional[str]:
+    """Ask the Windows registry where Firefox is installed (per-machine and
+    per-user installs, both the 64-bit and the 32-bit view).
+
+    Layout (verified on Firefox 153): key ``SOFTWARE\\Mozilla\\Mozilla Firefox``
+    holds ``CurrentVersion`` (e.g. "153.0.1 (x64 en-US)"); the subkey with that
+    exact name contains ``Main`` with ``PathToExe`` / ``Install Directory``.
+    """
+    if winreg is None:
+        return None
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        for view in (0, winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            base = r'SOFTWARE\Mozilla\Mozilla Firefox'
+            try:
+                with winreg.OpenKey(
+                        hive, base, 0, winreg.KEY_READ | view) as key:
+                    version, _ = winreg.QueryValueEx(key, 'CurrentVersion')
+                main_path = rf'{base}\{version}\Main'
+                with winreg.OpenKey(
+                        hive, main_path, 0, winreg.KEY_READ | view) as main:
+                    for value_name in ('PathToExe', 'Install Directory'):
+                        try:
+                            value, _ = winreg.QueryValueEx(main, value_name)
+                        except OSError:
+                            continue
+                        exe = (value if value.lower().endswith('.exe')
+                               else os.path.join(value, 'firefox.exe'))
+                        if os.path.isfile(exe):
+                            return exe
+            except OSError:
+                continue
+    return None
+
+
+def _find_firefox_install() -> Optional[str]:
+    """Locate the system Firefox independently of geckodriver's own probe.
+
+    geckodriver only looks in a few "default" places; per-user installs,
+    custom directories, or a missing registry entry make it report
+    "unable to find binary" even though Firefox is installed. Checking PATH,
+    the registry, and the standard directories ourselves and passing the
+    result as an explicit ``binary_location`` avoids that whole class of
+    failures.
+    """
+    for name in ('firefox.exe', 'firefox'):
+        found = shutil.which(name)
+        if found and os.path.isfile(found):
+            return found
+    found = _firefox_from_registry()
+    if found:
+        return found
+    standard = (
+        os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'),
+                     'Mozilla Firefox', 'firefox.exe'),
+        os.path.join(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'),
+                     'Mozilla Firefox', 'firefox.exe'),
+        os.path.join(os.environ.get('LOCALAPPDATA', ''),
+                     'Mozilla Firefox', 'firefox.exe'),
+    )
+    for candidate in standard:
+        if candidate and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
 # --------------------------------------------------------------------------
 # the engine
 # --------------------------------------------------------------------------
@@ -248,10 +319,20 @@ class TaaghcheScraper:
             on_status('No bundled geckodriver; Selenium Manager will locate one')
 
         options = webdriver.FirefoxOptions()
-        portable_firefox = self._find_portable_firefox()
-        if portable_firefox:
-            options.binary_location = portable_firefox
-            on_status(f'Using portable Firefox: {portable_firefox}')
+        firefox_path = self._find_portable_firefox()
+        if firefox_path:
+            options.binary_location = firefox_path
+            on_status(f'Using portable Firefox: {firefox_path}')
+        else:
+            firefox_path = _find_firefox_install()
+            if firefox_path:
+                # Explicit binary_location: do not rely on geckodriver's own
+                # default-location probe, which misses non-standard installs.
+                options.binary_location = firefox_path
+                on_status(f'Using system Firefox: {firefox_path}')
+            else:
+                on_status('No Firefox found locally; letting geckodriver try '
+                          'its default search...')
 
         on_status('Launching Firefox...')
         try:
