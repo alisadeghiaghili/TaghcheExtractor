@@ -1,14 +1,27 @@
 name: build
 
 on:
+  # Deterministic release flow: the workflow runs when a release is PUBLISHED
+  # (the release then definitely exists), builds the exe, and hangs the
+  # binaries on it. Tag pushes alone no longer attempt an upload, which used
+  # to race with release creation ("release not found" when the release was
+  # made after the build finished).
+  release:
+    types: [published]
+  # Build checks on every push/PR (no upload for these events).
   push:
     branches: ['**']
     tags: ['v*']
   pull_request:
+  # Manual builds; optionally attach to an existing release tag (backfill).
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach the build to (e.g. v2.2.2). Empty = build only.'
+        required: false
+        type: string
 
-# The tag builds upload their zip to the matching GitHub release, which
-# needs write access to repository contents.
+# Release uploads need write access to repository contents.
 permissions:
   contents: write
 
@@ -64,7 +77,7 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path bundle\TaghcheExtractor.exe, bundle\firefox -DestinationPath TaghcheExtractor-windows-x64.zip -CompressionLevel Optimal
 
-      - name: Upload artifact
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: TaghcheExtractor-windows-x64
@@ -72,14 +85,20 @@ jobs:
           if-no-files-found: error
 
       - name: Attach release assets to the GitHub release
-        # Runs only for v* tag pushes; the release itself is created with
-        # its notes from CHANGELOG.md, this step hangs the binaries on it:
-        # the full bundle zip and the standalone exe (needs Firefox or a
-        # portable firefox/ folder beside it).
-        if: startsWith(github.ref, 'refs/tags/v')
+        # Runs for `release: published` events (the release exists by
+        # definition) and for manual dispatches that name a tag. The full
+        # bundle zip and the standalone exe (needs Firefox or a portable
+        # firefox/ folder beside it) are attached with --clobber so re-runs
+        # replace stale assets.
+        if: >-
+          github.event_name == 'release' ||
+          (github.event_name == 'workflow_dispatch' && inputs.tag != '')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          gh release upload "${{ github.ref_name }}" TaghcheExtractor-windows-x64.zip --clobber
-          gh release upload "${{ github.ref_name }}" dist\TaghcheExtractor.exe --clobber
+          if (-not "$env:RELEASE_TAG") { throw 'no release tag resolved' }
+          gh release upload "$env:RELEASE_TAG" TaghcheExtractor-windows-x64.zip --clobber
+          gh release upload "$env:RELEASE_TAG" dist\TaghcheExtractor.exe --clobber
+          Write-Host "attached bundle + exe to $env:RELEASE_TAG"
