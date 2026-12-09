@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-09
+
+### Fixed
+
+- Site navigation no longer aborts with a raw urllib3 read timeout on slow
+  connections: the initial page loads with the `eager` strategy (DOM ready,
+  not every asset), and a failed navigation is retried once, then reported
+  as a clear network/site error instead of a traceback.
+- Advancing to the next page waits for the button's *presence* instead of
+  WebDriver's stricter "clickable" state (covered or zero-sized buttons now
+  work), retries stale/intercepted clicks, and falls back to a scripted
+  click. On timeout the error lists the page's candidate navigation
+  controls, so a site markup change is immediately identifiable.
+- An unusable output folder (e.g. a missing drive: `WinError 21 The device
+  is not ready`) now raises a clear instruction to pick another folder
+  instead of a bare `PermissionError`/`OSError`.
+
+### Added
+
+- Smoke test proving the unusable-output-folder error is clear.
+
 ## [2.2.0] - 2026-12-09
 
 ### Changed
