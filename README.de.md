@@ -3,7 +3,7 @@
 [![Build](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml/badge.svg)](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](requirements.txt)
-[![Version 2.1.2](https://img.shields.io/badge/version-2.1.2-blue.svg)](CHANGELOG.md)
+[![Version 2.2.0](https://img.shields.io/badge/version-2.2.0-blue.svg)](CHANGELOG.md)
 
 [English](README.md) | [فارسی](README.fa.md) | **Deutsch**
 
@@ -61,6 +61,11 @@ geeignet für Maschinen mit installiertem Firefox (oder einem
 `firefox`-Ordner daneben); sie bündelt weiterhin geckodriver.
 
 ## Verwendung
+
+> Die Oberfläche ist auf Persisch (von rechts nach links). Die wichtigsten
+> Schaltflächen sind «شروع دریافت» (Capture) und «لغو» (Cancel); die weißen
+> Ränder sowie Breite/Höhe der Seite befinden sich in der einklappbaren
+> Gruppe «تنظیمات پیشرفته» (Erweiterte Einstellungen).
 
 1. Legen Sie den **Ausgabeordner** ein und anpassen Sie bei Bedarf die
    zusätzlichen weißen Ränder sowie Breite/Höhe der Seite.

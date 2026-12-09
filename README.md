@@ -3,7 +3,7 @@
 [![Build](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml/badge.svg)](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](requirements.txt)
-[![Version 2.1.2](https://img.shields.io/badge/version-2.1.2-blue.svg)](CHANGELOG.md)
+[![Version 2.2.0](https://img.shields.io/badge/version-2.2.0-blue.svg)](CHANGELOG.md)
 
 **English** | [فارسی](README.fa.md) | [Deutsch](README.de.md)
 
@@ -56,6 +56,11 @@ suitable for machines that already have Firefox installed (or a `firefox`
 folder beside it); it still bundles geckodriver.
 
 ## Using it
+
+> The GUI is in Persian (right-to-left). The main buttons are
+> «شروع دریافت» (Capture) and «لغو» (Cancel); the white margins and the page
+> width/height live in the collapsible «تنظیمات پیشرفته» (Advanced settings)
+> group.
 
 1. Set the **output folder**, and optionally the additional white margins and
    the page width/height.

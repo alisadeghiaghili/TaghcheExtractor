@@ -56,9 +56,14 @@ if __name__ == '__main__':
         'starting TaghcheExtractor %s (frozen=%s; python=%s)',
         __version__, getattr(sys, 'frozen', False), sys.version.split()[0])
 
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtGui import QFont
     from PyQt5.QtWidgets import QApplication
 
     app = QApplication(sys.argv)
+    # Persian UI: right-to-left layout with a font that renders Persian well.
+    app.setLayoutDirection(Qt.RightToLeft)
+    app.setFont(QFont('Tahoma', 10))
     window = MainWindow()
     window.show()
     sys.exit(app.exec_())

@@ -3,7 +3,7 @@
 [![Build](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml/badge.svg)](https://github.com/alisadeghiaghili/TaghcheExtractor/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](requirements.txt)
-[![Version 2.1.2](https://img.shields.io/badge/version-2.1.2-blue.svg)](CHANGELOG.md)
+[![Version 2.2.0](https://img.shields.io/badge/version-2.2.0-blue.svg)](CHANGELOG.md)
 
 [English](README.md) | **فارسی** | [Deutsch](README.de.md)
 
@@ -35,16 +35,16 @@ pip install -r requirements.txt
 python main.py
 ```
 
-<p dir="rtl" align="right">پنجره برنامه باز می‌شود. به‌عنوان جایگزین می‌توانید فایل <code>TaghcheExtractor-windows-x64.zip</code> پیوست‌شده به <a href="https://github.com/alisadeghiaghili/TaghcheExtractor/releases/latest">آخرین ریلیز</a> (یا artifact ساخته‌شده در CI برای آخرین کامیت <bdi dir="ltr">main</bdi>) را دانلود کنید: یک zip شامل exe مستقل به‌همراه یک پوشه Firefox قابل‌حمل. آن را هر جا باز کنید و <code>TaghcheExtractor.exe</code> را اجرا کنید (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید). فایل تنها <code>TaghcheExtractor.exe</code> هم به‌عنوان asset جدا پیوست شده است؛ برای ماشینی که Firefox از قبل نصب دارد (یا پوشه <code>firefox</code> کنار exe هست) مناسب است و geckodriver را همچنان در خود دارد.</p>
+<p dir="rtl" align="right">پنجره برنامه — با رابط کاربری فارسی و راست‌چین — باز می‌شود. به‌عنوان جایگزین می‌توانید فایل <code>TaghcheExtractor-windows-x64.zip</code> پیوست‌شده به <a href="https://github.com/alisadeghiaghili/TaghcheExtractor/releases/latest">آخرین ریلیز</a> (یا artifact ساخته‌شده در CI برای آخرین کامیت <bdi dir="ltr">main</bdi>) را دانلود کنید: یک zip شامل exe مستقل به‌همراه یک پوشه Firefox قابل‌حمل. آن را هر جا باز کنید و <code>TaghcheExtractor.exe</code> را اجرا کنید (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید). فایل تنها <code>TaghcheExtractor.exe</code> هم به‌عنوان asset جدا پیوست شده است؛ برای ماشینی که Firefox از قبل نصب دارد (یا پوشه <code>firefox</code> کنار exe هست) مناسب است و geckodriver را همچنان در خود دارد.</p>
 
 <h2 dir="rtl" align="right">طرز استفاده</h2>
 
 <ol dir="rtl" align="right">
-<li><bdi dir="ltr">پوشه خروجی</bdi> را تنظیم کنید و در صورت نیاز حاشیه‌های سفید اضافه و عرض/ارتفاع صفحه را تغییر دهید.</li>
-<li>دکمه <bdi dir="ltr">Capture</bdi> را بزنید. Firefox باز می‌شود و به <bdi dir="ltr">taaghche.com</bdi> می‌رود؛ کتاب موردنظرتان را در نمای مطالعه باز کنید. ابزار تا ۶۰ ثانیه منتظر می‌ماند تا شمارنده صفحه (<code>#totalPages</code>) ظاهر شود و بعد شروع می‌کند.</li>
-<li>نوار پیشرفت و زمان تقریبی باقیمانده را ببینید. با <bdi dir="ltr">Cancel</bdi> می‌توانید متوقف کنید؛ Firefox تمیز بسته می‌شود و هرچه تا آن لحظه گرفته شده روی دیسک می‌ماند.</li>
-<li>وقتی تمام شد، پوشه خروجی شامل <code>0.png … N.png</code> (خاکستری، <bdi dir="ltr">300 DPI</bdi>) و <code>result.pdf</code> است.</li>
-<li>اگر اجرا نصفه ماند، دوباره <bdi dir="ltr">Capture</bdi> را با همان پوشه خروجی بزنید: صفحات موجود رد می‌شوند و اجرا از اولین صفحه جامانده ادامه می‌یابد.</li>
+<li>پوشهٔ خروجی را در گروه «محل ذخیرهٔ فایل‌ها» تنظیم کنید. حاشیه‌های سفید اضافه و پهنای/بلندی پنجره در گروه جمع‌شدهٔ «تنظیمات پیشرفته» هستند و فقط در صورت نیاز بازشان کنید.</li>
+<li>دکمهٔ «شروع دریافت» را بزنید. Firefox باز می‌شود و به <bdi dir="ltr">taaghche.com</bdi> می‌رود؛ کتاب موردنظرتان را در نمای مطالعه باز کنید. ابزار تا ۶۰ ثانیه منتظر می‌ماند تا شمارنده صفحه (<code>#totalPages</code>) ظاهر شود و بعد شروع می‌کند.</li>
+<li>نوار پیشرفت و زمان تقریبی باقیمانده را ببینید. با دکمهٔ «لغو» می‌توانید متوقف کنید؛ Firefox تمیز بسته می‌شود و هرچه تا آن لحظه گرفته شده روی دیسک می‌ماند.</li>
+<li>وقتی تمام شد، پوشهٔ خروجی شامل <code>0.png … N.png</code> (خاکستری، <bdi dir="ltr">300 DPI</bdi>) و <code>result.pdf</code> است؛ در پنجرهٔ پایان هم دکمهٔ «باز کردن پوشهٔ خروجی» وجود دارد.</li>
+<li>اگر اجرا نصفه ماند، دوباره «شروع دریافت» را با همان پوشهٔ خروجی بزنید: صفحات موجود رد می‌شوند و اجرا از اولین صفحه جامانده ادامه می‌یابد.</li>
 </ol>
 
 <h2 dir="rtl" align="right">نحوه کار</h2>
@@ -123,7 +123,7 @@ pyinstaller TaghcheExtractor.spec --noconfirm
 
 <p id="fn-selenium" dir="rtl" align="right"><strong>۱.</strong> <bdi dir="ltr">Selenium (WebDriver)</bdi> — ابزاری برای کنترل یک مرورگر واقعی با کد؛ این برنامه با آن Firefox را باز می‌کند، صفحات کتاب را می‌خواند و بین‌آن‌ها جابه‌جا می‌شود. <a href="#fnref-selenium" aria-label="بازگشت به متن">↩</a></p>
 
-<p id="fn-resume" dir="rtl" align="right"><strong>۲.</strong> <bdi dir="ltr">ازسرگیری (Resume)</bdi> — ادامه دادن یک اجرای نصفه‌مانده: صفحه‌هایی که تصویرشان از قبل روی دیسک هست رد می‌شوند، پس با زدن دوباره Capture از همان‌جا ادامه پیدا می‌کند که اجرای قبلی متوقف شده بود. <a href="#fnref-resume" aria-label="بازگشت به متن">↩</a></p>
+<p id="fn-resume" dir="rtl" align="right"><strong>۲.</strong> <bdi dir="ltr">ازسرگیری (Resume)</bdi> — ادامه دادن یک اجرای نصفه‌مانده: صفحه‌هایی که تصویرشان از قبل روی دیسک هست رد می‌شوند، پس با زدن دوبارهٔ «شروع دریافت» از همان‌جا ادامه پیدا می‌کند که اجرای قبلی متوقف شده بود. <a href="#fnref-resume" aria-label="بازگشت به متن">↩</a></p>
 
 <p id="fn-qthread" dir="rtl" align="right"><strong>۳.</strong> <bdi dir="ltr">QThread</bdi> — کلاس رشته کاریِ Qt؛ گرفتن صفحات روی رشته‌ای جدا اجرا می‌شود تا پنجره به‌جای فریز شدن، واکنش‌گرا و قابل لغو بماند. <a href="#fnref-qthread" aria-label="بازگشت به متن">↩</a></p>
 
