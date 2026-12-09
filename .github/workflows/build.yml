@@ -7,6 +7,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The tag builds upload their zip to the matching GitHub release, which
+# needs write access to repository contents.
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build Windows exe
