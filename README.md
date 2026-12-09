@@ -47,8 +47,9 @@ python main.py
 ```
 
 The window opens. Alternatively, download the `TaghcheExtractor-windows-x64`
-artifact built by CI for the latest `main` commit — it is a single
-self-contained `.exe` (see [Development](#development-and-build)).
+artifact built by CI for the latest `main` commit: a zip containing the
+self-contained `.exe` plus a portable Firefox folder. Extract it anywhere and
+run `TaghcheExtractor.exe` (see [Development](#development-and-build)).
 
 ## Using it
 
@@ -104,10 +105,14 @@ and a polled cancel flag — no shared mutable state.
 
 ## Requirements and limitations
 
-- Windows x64 with Firefox installed. The build bundles
+- Windows x64. The executable bundles
   geckodriver<sup id="fnref-geckodriver"><a href="#fn-geckodriver">4</a></sup>
-  when it is present in the builder's Selenium cache; otherwise the program
-  lets Selenium Manager download a matching one at runtime.
+  itself (pinned to 0.37.1 in the repository's `vendor/` folder), and the CI
+  artifact additionally ships a portable Firefox folder next to it, so the
+  bundle runs even on machines without Firefox. A bare exe on a machine
+  without Firefox prints a clear instruction instead of a raw Selenium error:
+  install Firefox, or place a portable copy in a `firefox` folder next to the
+  executable.
 - The capture depends on taaghche.com's current markup (`#canvas0`,
   `#totalPages`, `#___nextPageMobile`). A site redesign can break it; errors
   say so explicitly instead of failing silently.

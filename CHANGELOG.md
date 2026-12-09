@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Pinned `vendor/geckodriver.exe` (0.37.1) committed to the repository; the
+  PyInstaller spec bundles it, so the executable no longer depends on the
+  builder's Selenium cache or on a runtime Selenium Manager download.
+- Portable Firefox support: a `firefox/` folder next to the executable (with
+  `firefox.exe` inside) is picked up automatically. The CI artifact is now a
+  zip that bundles the exe together with a portable Firefox copy, so the
+  release runs on machines without Firefox installed.
+- A clear error message when no Firefox can be found, replacing the raw
+  Selenium "unable to find binary" session-creation error.
+
 ## [2.0.0] - 2026-12-09
 
 A full rewrite: the monolithic script became a modular package with a

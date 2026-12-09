@@ -35,7 +35,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-<p dir="rtl" align="right">پنجره برنامه باز می‌شود. به‌عنوان جایگزین می‌توانید artifact به نام <code>TaghcheExtractor-windows-x64</code> را که CI برای آخرین کامیت <bdi dir="ltr">main</bdi> می‌سازد دانلود کنید؛ یک <code>.exe</code> تک‌فایل و مستقل است (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید).</p>
+<p dir="rtl" align="right">پنجره برنامه باز می‌شود. به‌عنوان جایگزین می‌توانید artifact به نام <code>TaghcheExtractor-windows-x64</code> را که CI برای آخرین کامیت <bdi dir="ltr">main</bdi> می‌سازد دانلود کنید: یک فایل zip شامل exe مستقل به‌همراه یک پوشه Firefox قابل‌حمل. آن را هر جا باز کنید و <code>TaghcheExtractor.exe</code> را اجرا کنید (به <a href="#توسعه-و-بیلد">توسعه و بیلد</a> نگاه کنید).</p>
 
 <h2 dir="rtl" align="right">طرز استفاده</h2>
 
@@ -75,7 +75,7 @@ python main.py
 <h2 dir="rtl" align="right">پیش‌نیازها و محدودیت‌ها</h2>
 
 <ul dir="rtl" align="right">
-<li>ویندوز <bdi dir="ltr">x64</bdi> با Firefox نصب‌شده. بیلد وقتی <bdi dir="ltr">geckodriver</bdi><sup id="fnref-geckodriver"><a href="#fn-geckodriver">۴</a></sup> در کش Selenium سازنده وجود داشته باشد آن را داخل exe می‌گذارد؛ در غیر این صورت برنامه در زمان اجرا اجازه می‌دهد Selenium Manager نسخه سازگار را دانلود کند.</li>
+<li>ویندوز <bdi dir="ltr">x64</bdi>. فایل اجرایی خودِ <bdi dir="ltr">geckodriver</bdi><sup id="fnref-geckodriver"><a href="#fn-geckodriver">۴</a></sup> را در خود دارد (نسخه ۰٫۳۷٫۱ پین‌شده در پوشه <code>vendor/</code> مخزن) و artifact ساخته‌شده در CI پوشه Firefox قابل‌حمل را هم کنارش می‌گذارد، پس بسته حتی روی ماشینی بدون Firefox اجرا می‌شود. exe تنها روی ماشینی بدون Firefox به‌جای خطای خام Selenium دستورالعمل روشنی می‌دهد: Firefox را نصب کنید، یا یک نسخه قابل‌حمل را در پوشه‌ای به نام <code>firefox</code> کنار فایل اجرایی بگذارید.</li>
 <li>گرفتن صفحات به مارک‌آپ فعلی <bdi dir="ltr">taaghche.com</bdi> (<code>#canvas0</code>، <code>#totalPages</code>، <code>#___nextPageMobile</code>) وابسته است. تغییر طراحی سایت می‌تواند آن را بشکند؛ خطاها صریح اعلام می‌شوند و بی‌صدا شکست نمی‌خورند.</li>
 <li>فاصله‌های بین صفحه‌ها عمدی‌اند. کتاب طولانی طبق طراحی وقت‌گیر است؛ برای سرعت، آن‌ها را حذف نکنید.</li>
 <li>فقط کانواس مطالعه گرفته می‌شود؛ جلد، منوها و لایه‌های رویی بخشی از خروجی نیستند.</li>

@@ -56,6 +56,10 @@ CANVAS_SELECTOR = '#canvas0'
 TOTAL_PAGES_SELECTOR = '#totalPages'
 NEXT_BUTTON_ID = '___nextPageMobile'
 
+# A portable Firefox copy shipped next to the executable is picked up from
+# this subdirectory (see the CI artifact, which bundles it).
+PORTABLE_FIREFOX_SUBDIR = 'firefox'
+
 # The data-URL prefix "data:image/png;base64," is 22 characters long.
 _DATA_URL_PREFIX_LENGTH = 22
 
@@ -243,8 +247,24 @@ class TaaghcheScraper:
             service = Service()
             on_status('No bundled geckodriver; Selenium Manager will locate one')
 
+        options = webdriver.FirefoxOptions()
+        portable_firefox = self._find_portable_firefox()
+        if portable_firefox:
+            options.binary_location = portable_firefox
+            on_status(f'Using portable Firefox: {portable_firefox}')
+
         on_status('Launching Firefox...')
-        driver = webdriver.Firefox(service=service)
+        try:
+            driver = webdriver.Firefox(service=service, options=options)
+        except WebDriverException as exc:
+            if 'unable to find binary' in str(exc).lower():
+                raise RuntimeError(
+                    'Firefox was not found on this computer. Install Firefox '
+                    'from https://www.mozilla.org/firefox/ , or place a '
+                    'portable Firefox copy in a "firefox" folder next to '
+                    'TaghcheExtractor.exe (firefox.exe inside it).'
+                ) from exc
+            raise
         try:
             LOG.info('Firefox started, version=%s',
                      driver.capabilities.get('browserVersion'))
@@ -260,6 +280,19 @@ class TaaghcheScraper:
         except Exception:
             driver.quit()
             raise
+
+    @staticmethod
+    def _find_portable_firefox() -> Optional[str]:
+        """Return firefox.exe from a portable copy next to the app, else None."""
+        bases: list[str] = []
+        if getattr(sys, 'frozen', False):
+            bases.append(os.path.dirname(sys.executable))
+        bases.append(os.getcwd())
+        for base in bases:
+            candidate = os.path.join(base, PORTABLE_FIREFOX_SUBDIR, 'firefox.exe')
+            if os.path.isfile(candidate):
+                return candidate
+        return None
 
     def _read_total_pages(self, driver: webdriver.Firefox) -> int:
         """Wait until #totalPages holds a number, then return it."""

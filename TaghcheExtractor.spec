@@ -1,9 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
 """Portable PyInstaller spec for TaghcheExtractor.
 
-The geckodriver path is resolved relative to the current user's Selenium
-Manager cache (or a geckodriver.exe sitting next to this spec), so the build
-works on any machine — no hard-coded personal paths.
+The geckodriver is taken from the repository's vendor/ folder (committed),
+so the build is reproducible on any machine; the Selenium cache is only a
+fallback for local experiments.
 """
 
 import glob
@@ -11,6 +11,9 @@ import os
 
 
 def _find_geckodriver():
+    vendor = os.path.join(SPECPATH, 'vendor', 'geckodriver.exe')
+    if os.path.isfile(vendor):
+        return vendor
     cache = os.path.join(
         os.path.expanduser('~'), '.cache', 'selenium', 'geckodriver', 'win64')
     candidates = sorted(glob.glob(os.path.join(cache, '*', 'geckodriver.exe')),

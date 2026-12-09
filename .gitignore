@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
 geckodriver.exe
+# ...except the pinned copy the build bundles from.
+!vendor/geckodriver.exe
 build/
 dist/
 *.log

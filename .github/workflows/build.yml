@@ -25,14 +25,42 @@ jobs:
         run: python tests/test_smoke.py
 
       - name: Build with PyInstaller
-        # The spec resolves geckodriver from the runner's Selenium cache when
-        # present; on CI it is simply omitted and the exe falls back to
-        # Selenium Manager at runtime.
+        # The spec bundles vendor/geckodriver.exe (committed), so the exe
+        # carries its own driver on every machine.
         run: pyinstaller TaghcheExtractor.spec --noconfirm
+
+      - name: Assemble bundle (exe + portable Firefox)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bundle | Out-Null
+          Copy-Item dist\TaghcheExtractor.exe bundle\
+          $firefox = 'C:\Program Files\Mozilla Firefox'
+          if (-not (Test-Path "$firefox\firefox.exe")) {
+            $firefox = "$env:LOCALAPPDATA\Mozilla Firefox"
+          }
+          if (-not (Test-Path "$firefox\firefox.exe")) {
+            Write-Host 'Firefox not preinstalled on the runner; downloading...'
+            Invoke-WebRequest 'https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=en-US' -OutFile firefox-setup.exe
+            Start-Process .\firefox-setup.exe -ArgumentList '/S' -Wait
+            foreach ($candidate in @('C:\Program Files\Mozilla Firefox',
+                                     'C:\Program Files (x86)\Mozilla Firefox',
+                                     "$env:LOCALAPPDATA\Mozilla Firefox")) {
+              if (Test-Path "$candidate\firefox.exe") { $firefox = $candidate; break }
+            }
+          }
+          if (-not (Test-Path "$firefox\firefox.exe")) {
+            throw 'Could not obtain a Firefox installation to bundle'
+          }
+          Write-Host "Bundling Firefox from: $firefox"
+          Copy-Item $firefox bundle\firefox -Recurse
+
+      - name: Package artifact
+        shell: pwsh
+        run: Compress-Archive -Path bundle\TaghcheExtractor.exe, bundle\firefox -DestinationPath TaghcheExtractor-windows-x64.zip -CompressionLevel Optimal
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: TaghcheExtractor-windows-x64
-          path: dist/TaghcheExtractor.exe
+          path: TaghcheExtractor-windows-x64.zip
           if-no-files-found: error
