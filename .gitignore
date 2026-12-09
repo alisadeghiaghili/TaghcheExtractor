@@ -7,3 +7,6 @@ dist/
 taghche_debug.log
 # The .spec file is the build definition and IS tracked on purpose.
 !TaghcheExtractor.spec
+
+# Work spreadsheets that do not belong to this project.
+*.xlsx
