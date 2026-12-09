@@ -102,10 +102,30 @@ def test_timeout_error_is_informative():
         raise AssertionError('expected RuntimeError with context')
 
 
+def test_unusable_output_dir_reports_clearly():
+    """A missing/unready drive must yield an instruction, not a bare OSError."""
+    from taghche_extractor.scraper import CaptureConfig, TaaghcheScraper
+
+    cfg = CaptureConfig(output_dir='Z:\\definitely-not-a-drive\\book',
+                        window_width=800, window_height=600)
+    scraper = TaaghcheScraper(cfg)
+    try:
+        scraper.run(lambda page, total: None, lambda message: None,
+                    lambda: False)
+    except RuntimeError as exc:
+        message = str(exc)
+        assert 'output folder' in message, message
+        assert 'Z:' in message, message
+        print('ok  unusable output dir ->', message[:90], '...')
+    else:
+        raise AssertionError('expected RuntimeError for an unusable folder')
+
+
 if __name__ == '__main__':
     test_render_rgba()
     test_render_rgb_no_alpha()
     test_build_pdf()
     test_build_pdf_rejects_empty()
     test_timeout_error_is_informative()
+    test_unusable_output_dir_reports_clearly()
     print('\nAll smoke tests passed.')

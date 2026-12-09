@@ -251,7 +251,14 @@ class TaaghcheScraper:
         this module entirely.
         """
         started = time.monotonic()
-        os.makedirs(self.cfg.output_dir, exist_ok=True)
+        try:
+            os.makedirs(self.cfg.output_dir, exist_ok=True)
+        except OSError as exc:
+            raise RuntimeError(
+                f'the output folder cannot be used: {self.cfg.output_dir!r} '
+                f'({exc}). Choose a different folder — e.g. one on the C: '
+                f'drive.'
+            ) from exc
         LOG.info(
             'capture started: output_dir=%s size=%dx%d geckodriver=%s',
             self.cfg.output_dir, self.cfg.window_width, self.cfg.window_height,
@@ -341,6 +348,10 @@ class TaaghcheScraper:
             on_status('No bundled geckodriver; Selenium Manager will locate one')
 
         options = webdriver.FirefoxOptions()
+        # 'eager': get() returns once the DOM is ready instead of waiting for
+        # every image/asset — crucial on slow connections, where the default
+        # strategy can exceed the WebDriver command timeout.
+        options.page_load_strategy = 'eager'
         firefox_path = self._find_portable_firefox()
         if firefox_path:
             options.binary_location = firefox_path
@@ -382,11 +393,35 @@ class TaaghcheScraper:
                 cfg.window_height + margins.top + margins.bottom + extra.top + extra.bottom,
             )
             on_status('Navigating to the site...')
-            driver.get(cfg.url)
+            self._navigate(driver)
             return driver
         except Exception:
             driver.quit()
             raise
+
+    def _navigate(self, driver: webdriver.Firefox) -> None:
+        """Open the site with one retry; surface network failures clearly.
+
+        A slow connection can make the navigation exceed the WebDriver
+        command timeout and abort with a raw urllib3 ReadTimeoutError; one
+        retry absorbs transient hiccups and the final failure explains
+        itself.
+        """
+        try:
+            driver.get(self.cfg.url)
+        except Exception as exc:  # the network layer varies; be broad on purpose
+            LOG.warning('navigation to %s failed: %r — retrying once',
+                        self.cfg.url, exc)
+            try:
+                driver.get(self.cfg.url)
+            except Exception as exc2:
+                raise RuntimeError(
+                    f'taaghche.com did not respond within the timeout '
+                    f'(attempt 1: {type(exc).__name__}; attempt 2: '
+                    f'{type(exc2).__name__}: {exc2}). This is a network or '
+                    f'site problem, not a capture bug — check that the site '
+                    f'opens in a normal Firefox tab, then retry.'
+                ) from exc2
 
     @staticmethod
     def _find_portable_firefox() -> Optional[str]:
@@ -451,44 +486,76 @@ class TaaghcheScraper:
         image.save(path, dpi=(self.cfg.dpi, self.cfg.dpi))
         LOG.info('page %d: saved %s', page, path)
 
+    def _dump_button_candidates(self, driver, limit: int = 15) -> list[str]:
+        """On failure, list plausible navigation controls for diagnosis:
+        if the site renamed or restructured its pager, this shows what is
+        actually on the page."""
+        found: list[str] = []
+        try:
+            elements = driver.find_elements(By.CSS_SELECTOR, '[id], button')
+            for element in elements:
+                element_id = (element.get_attribute('id') or '').lower()
+                if ('page' in element_id or 'next' in element_id
+                        or element.tag_name == 'button'):
+                    element_class = (element.get_attribute('class') or '')[:30]
+                    found.append(
+                        f'{element.tag_name}#{element.get_attribute("id") or "-"}.{element_class}')
+                if len(found) >= limit:
+                    break
+        except WebDriverException:
+            pass
+        return found or ['<none matched>']
+
     def _click_next(self, driver: webdriver.Firefox, page: int,
                     is_cancelled: Callable[[], bool]) -> None:
-        """Click the next-page button, retrying on stale/intercepted elements."""
+        """Advance to the next page.
+
+        Waits for the button's *presence* rather than WebDriver's stricter
+        "clickable" notion — a covered or zero-sized element still works with
+        a native or scripted click — retries on stale/intercepted elements,
+        and falls back to a synthetic click. On timeout it dumps the page's
+        candidate navigation controls, so a site markup change is
+        immediately identifiable from the error itself.
+        """
         wait = WebDriverWait(driver, self.cfg.element_timeout)
         last_error: Optional[Exception] = None
         for attempt in range(3):
             self._raise_if_cancelled(is_cancelled)
             try:
                 button = wait.until(
-                    EC.element_to_be_clickable((By.ID, NEXT_BUTTON_ID)))
+                    EC.presence_of_element_located((By.ID, NEXT_BUTTON_ID)))
                 button.click()
                 return
             except TimeoutException as exc:
                 context = self._describe_failure(driver)
-                LOG.warning(
-                    'page %d: the next-page button never became clickable: %s',
-                    page, context)
+                candidates = self._dump_button_candidates(driver)
+                LOG.warning('page %d: the next-page button never appeared: %s; '
+                            'candidates: %s', page, context, candidates)
                 raise RuntimeError(
                     f'page {page}: the next-page button (#{NEXT_BUTTON_ID}) '
                     f'did not appear within {self.cfg.element_timeout:.0f}s — '
-                    f'the site may be slow or its markup may have changed '
-                    f'({context})'
+                    f'the site markup may have changed. Currently on the '
+                    f'page: {context}. Candidate controls found: '
+                    f'{", ".join(candidates)}'
                 ) from exc
             except (StaleElementReferenceException, ElementClickInterceptedException) as exc:
                 last_error = exc
-                LOG.warning('next-page click attempt %d failed: %s', attempt + 1, exc)
+                LOG.warning('page %d: next-page click attempt %d failed: %s',
+                            page, attempt + 1, exc)
                 self._sleep(1.0, is_cancelled)
 
         # Last resort: a synthetic click that bypasses overlays.
         try:
             driver.execute_script(
                 f"document.getElementById('{NEXT_BUTTON_ID}').click();")
-            LOG.info('next-page click succeeded via JavaScript fallback')
+            LOG.info('page %d: next-page click succeeded via JavaScript '
+                     'fallback', page)
             return
         except WebDriverException as exc:
             raise RuntimeError(
-                'could not navigate to the next page; the site markup may '
-                'have changed or the session may have been lost'
+                f'page {page}: could not navigate to the next page after '
+                f'retries; the site may have lost the session or changed '
+                f'its markup'
             ) from (last_error or exc)
 
     def _polite_delay(self, page: int, is_cancelled: Callable[[], bool]) -> None:
