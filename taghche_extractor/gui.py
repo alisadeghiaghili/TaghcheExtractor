@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from .paths import debug_log_path
 from .scraper import CaptureCancelled, CaptureConfig, Margins, TaaghcheScraper
 
 LOG = logging.getLogger('taghche')
@@ -195,6 +196,8 @@ class MainWindow(QMainWindow):
             additional_margins=margins,
         )
         self._save_settings()
+        LOG.info('capture requested: output_dir=%s size=%dx%d additional_margins=%s',
+                 output_dir, config.window_width, config.window_height, margins)
 
         self._page_times.clear()
         self.progress_bar.setValue(0)
@@ -210,6 +213,7 @@ class MainWindow(QMainWindow):
 
     def _cancel_capture(self) -> None:
         if self.worker is not None:
+            LOG.info('cancel requested by user')
             self.worker.request_cancel()
             self.cancel_button.setEnabled(False)
             self.progress_label.setText('Cancelling...')
@@ -244,6 +248,7 @@ class MainWindow(QMainWindow):
 
     def _on_succeeded(self, summary: dict) -> None:
         self._set_running(False)
+        LOG.info('capture completed: %s', summary)
         self.progress_bar.setValue(100)
         self.progress_label.setText(
             f'Done: {summary["captured"]} captured, {summary["resumed"]} resumed '
@@ -258,7 +263,10 @@ class MainWindow(QMainWindow):
     def _on_failed(self, message: str) -> None:
         self._set_running(False)
         self.progress_label.setText('Error')
-        QMessageBox.critical(self, 'Capture failed', message)
+        QMessageBox.critical(
+            self, 'Capture failed',
+            f'{message}\n\nFull details (with the complete traceback) in:\n'
+            f'{debug_log_path()}')
 
     # -- shutdown ---------------------------------------------------------------
 

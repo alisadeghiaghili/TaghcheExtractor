@@ -36,6 +36,7 @@ from selenium.common.exceptions import (
     ElementClickInterceptedException,
     NoSuchElementException,
     StaleElementReferenceException,
+    TimeoutException,
     WebDriverException,
 )
 from selenium.webdriver.common.by import By
@@ -281,7 +282,7 @@ class TaaghcheScraper:
 
                 if page != total_pages:
                     self._polite_delay(page, is_cancelled)
-                    self._click_next(driver, is_cancelled)
+                    self._click_next(driver, page, is_cancelled)
 
             pdf_path = build_pdf(
                 page_paths,
@@ -308,6 +309,27 @@ class TaaghcheScraper:
 
     # -- internals ----------------------------------------------------------
 
+    def _describe_failure(self, driver) -> str:
+        """Best-effort context for error messages: current URL, page title,
+        and which of the site's key elements are present right now. This is
+        what turns a bare TimeoutException into something diagnosable."""
+        try:
+            url = driver.current_url
+            title = driver.title
+        except WebDriverException:
+            return 'the browser session was lost'
+        present = []
+        for name, selector in (('canvas', CANVAS_SELECTOR),
+                               ('pageCounter', TOTAL_PAGES_SELECTOR),
+                               ('nextButton', f'#{NEXT_BUTTON_ID}')):
+            try:
+                driver.find_element(By.CSS_SELECTOR, selector)
+                present.append(name)
+            except WebDriverException:
+                pass
+        return (f'url={url!r}, title={title!r}, elements present: '
+                f'{", ".join(present) if present else "NONE"}')
+
     def _launch_driver(self, on_status: Callable[[str], None]) -> webdriver.Firefox:
         cfg = self.cfg
         geckodriver = cfg.geckodriver_path or resolve_geckodriver()
@@ -322,6 +344,7 @@ class TaaghcheScraper:
         firefox_path = self._find_portable_firefox()
         if firefox_path:
             options.binary_location = firefox_path
+            LOG.info('using portable Firefox: %s', firefox_path)
             on_status(f'Using portable Firefox: {firefox_path}')
         else:
             firefox_path = _find_firefox_install()
@@ -329,8 +352,11 @@ class TaaghcheScraper:
                 # Explicit binary_location: do not rely on geckodriver's own
                 # default-location probe, which misses non-standard installs.
                 options.binary_location = firefox_path
+                LOG.info('using system Firefox: %s', firefox_path)
                 on_status(f'Using system Firefox: {firefox_path}')
             else:
+                LOG.warning('no Firefox found locally; letting geckodriver '
+                            'try its default search')
                 on_status('No Firefox found locally; letting geckodriver try '
                           'its default search...')
 
@@ -390,17 +416,28 @@ class TaaghcheScraper:
                 driver, self.cfg.page_load_timeout, poll_frequency=1.0,
             ).until(_ready)
         except Exception as exc:
+            context = self._describe_failure(driver)
+            LOG.warning('page counter never appeared: %s', context)
             raise RuntimeError(
                 f'the page counter (#totalPages) never appeared within '
                 f'{self.cfg.page_load_timeout:.0f}s — the site may be down, '
-                f'slow, or its markup may have changed'
+                f'slow, or its markup may have changed ({context})'
             ) from exc
         return int(total)
 
     def _capture_page(self, driver: webdriver.Firefox, page: int, path: str) -> None:
         LOG.info('page %d: capturing', page)
-        canvas = WebDriverWait(driver, self.cfg.element_timeout).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, CANVAS_SELECTOR)))
+        try:
+            canvas = WebDriverWait(driver, self.cfg.element_timeout).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, CANVAS_SELECTOR)))
+        except TimeoutException as exc:
+            context = self._describe_failure(driver)
+            LOG.warning('page %d: the canvas never appeared: %s', page, context)
+            raise RuntimeError(
+                f'page {page}: the reading canvas ({CANVAS_SELECTOR}) did '
+                f'not appear within {self.cfg.element_timeout:.0f}s — the '
+                f'site may be slow or its markup may have changed ({context})'
+            ) from exc
         data_url = driver.execute_script(
             "return arguments[0].toDataURL('image/png').substring(22);", canvas)
         png_bytes = base64.b64decode(data_url)
@@ -414,7 +451,8 @@ class TaaghcheScraper:
         image.save(path, dpi=(self.cfg.dpi, self.cfg.dpi))
         LOG.info('page %d: saved %s', page, path)
 
-    def _click_next(self, driver: webdriver.Firefox, is_cancelled: Callable[[], bool]) -> None:
+    def _click_next(self, driver: webdriver.Firefox, page: int,
+                    is_cancelled: Callable[[], bool]) -> None:
         """Click the next-page button, retrying on stale/intercepted elements."""
         wait = WebDriverWait(driver, self.cfg.element_timeout)
         last_error: Optional[Exception] = None
@@ -425,6 +463,17 @@ class TaaghcheScraper:
                     EC.element_to_be_clickable((By.ID, NEXT_BUTTON_ID)))
                 button.click()
                 return
+            except TimeoutException as exc:
+                context = self._describe_failure(driver)
+                LOG.warning(
+                    'page %d: the next-page button never became clickable: %s',
+                    page, context)
+                raise RuntimeError(
+                    f'page {page}: the next-page button (#{NEXT_BUTTON_ID}) '
+                    f'did not appear within {self.cfg.element_timeout:.0f}s — '
+                    f'the site may be slow or its markup may have changed '
+                    f'({context})'
+                ) from exc
             except (StaleElementReferenceException, ElementClickInterceptedException) as exc:
                 last_error = exc
                 LOG.warning('next-page click attempt %d failed: %s', attempt + 1, exc)

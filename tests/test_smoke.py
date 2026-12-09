@@ -71,9 +71,41 @@ def test_build_pdf_rejects_empty():
         raise AssertionError('empty page list should raise ValueError')
 
 
+def test_timeout_error_is_informative():
+    """A canvas timeout must name the page, the selector, and the page
+    context — never a bare 'TimeoutException'."""
+    from selenium.common.exceptions import NoSuchElementException
+
+    from taghche_extractor.scraper import CaptureConfig, TaaghcheScraper
+
+    class StubDriver:
+        current_url = 'https://taaghche.com/ebook/12345'
+        title = 'Some book — taaghche'
+
+        def find_element(self, by, value):
+            raise NoSuchElementException('no such element')
+
+    cfg = CaptureConfig(output_dir=tempfile.gettempdir(), window_width=800,
+                        window_height=600, element_timeout=0.2)
+    scraper = TaaghcheScraper(cfg)
+    try:
+        scraper._capture_page(
+            StubDriver(), 3, os.path.join(tempfile.gettempdir(), 'never.png'))
+    except RuntimeError as exc:
+        message = str(exc)
+        assert 'page 3' in message, message
+        assert '#canvas0' in message, message
+        assert 'taaghche.com' in message, message
+        assert 'NONE' in message, message
+        print('ok  timeout error is informative ->', message[:100], '...')
+    else:
+        raise AssertionError('expected RuntimeError with context')
+
+
 if __name__ == '__main__':
     test_render_rgba()
     test_render_rgb_no_alpha()
     test_build_pdf()
     test_build_pdf_rejects_empty()
+    test_timeout_error_is_informative()
     print('\nAll smoke tests passed.')

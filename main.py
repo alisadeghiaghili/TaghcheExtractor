@@ -9,17 +9,13 @@ from __future__ import annotations
 
 import faulthandler
 import logging
-import os
+import logging.handlers
 import sys
 import traceback
 
+from taghche_extractor.paths import debug_log_path as _log_path
+
 _LOG_HANDLE = None  # kept open for the process lifetime (faulthandler needs it)
-
-
-def _log_path() -> str:
-    base = (os.path.dirname(sys.executable) if getattr(sys, 'frozen', False)
-            else os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, 'taghche_debug.log')
 
 
 def _unhandled_exception(exc_type, exc_value, exc_tb) -> None:
@@ -33,7 +29,9 @@ def setup_logging() -> None:
     formatter = logging.Formatter(
         '[%(asctime)s] %(levelname)s %(message)s', datefmt='%H:%M:%S')
 
-    file_handler = logging.FileHandler(_log_path(), encoding='utf-8')
+    # Rotating so long runs and repeated crashes cannot fill the disk.
+    file_handler = logging.handlers.RotatingFileHandler(
+        _log_path(), maxBytes=1_000_000, backupCount=3, encoding='utf-8')
     file_handler.setFormatter(formatter)
     logger.addHandler(file_handler)
 
