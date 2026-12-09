@@ -17,6 +17,7 @@ Design notes:
 from __future__ import annotations
 
 import base64
+import hashlib
 import logging
 import os
 import random
@@ -34,6 +35,8 @@ from typing import Callable, Optional
 from selenium import webdriver
 from selenium.common.exceptions import (
     ElementClickInterceptedException,
+    ElementNotInteractableException,
+    InvalidSessionIdException,
     NoSuchElementException,
     StaleElementReferenceException,
     TimeoutException,
@@ -69,6 +72,10 @@ PORTABLE_FIREFOX_SUBDIR = 'firefox'
 
 # The data-URL prefix "data:image/png;base64," is 22 characters long.
 _DATA_URL_PREFIX_LENGTH = 22
+
+# How many times the browser may be restarted and the run resumed after a
+# lost WebDriver session (crashes, second app instances killing the browser).
+MAX_SESSION_RESTARTS = 2
 
 
 class CaptureCancelled(Exception):
@@ -268,28 +275,58 @@ class TaaghcheScraper:
         driver = self._launch_driver(on_status)
         captured = resumed = 0
         page_paths: list[str] = []
+        restarts = 0
         try:
             total_pages = self._read_total_pages(driver)
             on_status(f'Total pages: {total_pages}')
             LOG.info('total_pages=%d', total_pages)
 
-            for page in range(total_pages + 1):
-                self._raise_if_cancelled(is_cancelled)
-                path = os.path.join(self.cfg.output_dir, f'{page}.png')
-                page_paths.append(path)
+            page = 0
+            while page <= total_pages:
+                try:
+                    self._raise_if_cancelled(is_cancelled)
+                    path = os.path.join(self.cfg.output_dir, f'{page}.png')
+                    if path not in page_paths:
+                        page_paths.append(path)
 
-                if os.path.isfile(path) and os.path.getsize(path) > 0:
-                    resumed += 1
-                    on_status(f'Page {page}: already captured, resuming')
-                    LOG.info('page %d exists, skipping capture', page)
-                else:
-                    self._capture_page(driver, page, path)
-                    captured += 1
-                on_progress(page, total_pages)
+                    if os.path.isfile(path) and os.path.getsize(path) > 0:
+                        resumed += 1
+                        on_status(f'Page {page}: already captured, resuming')
+                        LOG.info('page %d exists, skipping capture', page)
+                    else:
+                        self._capture_page(driver, page, path)
+                        captured += 1
+                    on_progress(page, total_pages)
 
-                if page != total_pages:
-                    self._polite_delay(page, is_cancelled)
-                    self._click_next(driver, page, is_cancelled)
+                    if page != total_pages:
+                        self._polite_delay(page, is_cancelled)
+                        self._click_next(driver, page, is_cancelled)
+                    page += 1
+                except Exception as exc:
+                    if not self._is_session_loss(exc):
+                        raise
+                    if restarts >= MAX_SESSION_RESTARTS:
+                        raise RuntimeError(
+                            f'the browser session was lost on page {page} and '
+                            f'restarting it did not help '
+                            f'({MAX_SESSION_RESTARTS} retries). Captured pages '
+                            f'are kept on disk — close any other '
+                            f'TaghcheExtractor instances and press Capture '
+                            f'again to resume where the run stopped.'
+                        ) from exc
+                    restarts += 1
+                    LOG.warning(
+                        'browser session lost on page %d — restarting '
+                        '(%d/%d) and resuming', page, restarts,
+                        MAX_SESSION_RESTARTS)
+                    on_status('Browser session lost — restarting and resuming...')
+                    try:
+                        driver.quit()
+                    except WebDriverException:
+                        pass
+                    driver = self._launch_driver(on_status)
+                    total_pages = self._read_total_pages(driver)
+                    LOG.info('total_pages=%d after restart', total_pages)
 
             pdf_path = build_pdf(
                 page_paths,
@@ -313,6 +350,29 @@ class TaaghcheScraper:
                 driver.quit()
             except WebDriverException:
                 pass
+
+    # -- session-loss detection -------------------------------------------------
+
+    _SESSION_LOSS_MARKERS = (
+        'session does not exist',
+        'session is not active',
+        'session deleted',
+        'invalid session id',
+    )
+
+    @classmethod
+    def _is_session_loss(cls, exc: BaseException) -> bool:
+        """True when ``exc`` means the WebDriver session died (not a page error).
+
+        A lost session is recoverable: the run restarts the browser and
+        resumes from the current page (already-captured pages are skipped).
+        """
+        if isinstance(exc, InvalidSessionIdException):
+            return True
+        if isinstance(exc, WebDriverException):
+            message = str(exc).lower()
+            return any(marker in message for marker in cls._SESSION_LOSS_MARKERS)
+        return False
 
     # -- internals ----------------------------------------------------------
 
@@ -506,9 +566,48 @@ class TaaghcheScraper:
             pass
         return found or ['<none matched>']
 
+    # -- page-advance helpers ----------------------------------------------------
+
+    def _canvas_fingerprint(self, driver) -> Optional[str]:
+        """SHA-256 of the reading canvas's current pixels, or None.
+
+        Used to verify that a click actually advanced the page: a successful
+        advance redraws the canvas, changing the fingerprint.
+        """
+        try:
+            canvas = driver.find_element(By.CSS_SELECTOR, CANVAS_SELECTOR)
+            data_url = driver.execute_script(
+                "return arguments[0].toDataURL('image/png');", canvas)
+        except WebDriverException:
+            return None
+        if not data_url:
+            return None
+        return hashlib.sha256(data_url.encode('utf-8')).hexdigest()
+
+    def _wait_for_canvas_change(self, driver, before: str) -> bool:
+        """Poll until the canvas fingerprint differs from ``before``."""
+        timeout = min(self.cfg.element_timeout, 12.0)
+        deadline = time.monotonic() + timeout
+        while True:
+            if self._canvas_fingerprint(driver) != before:
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.4)
+
+    def _native_click(self, driver, button) -> None:
+        driver.execute_script(
+            "arguments[0].scrollIntoView({block: 'center', inline: 'center'});",
+            button)
+        button.click()
+
+    @staticmethod
+    def _scripted_click(driver, button) -> None:
+        driver.execute_script('arguments[0].click();', button)
+
     def _click_next(self, driver: webdriver.Firefox, page: int,
                     is_cancelled: Callable[[], bool]) -> None:
-        """Advance to the next page.
+        """Advance to the next page, verifying that the page actually changed.
 
         Waits for the button's *presence* rather than WebDriver's stricter
         "clickable" notion — a covered or zero-sized element still works with
@@ -519,13 +618,12 @@ class TaaghcheScraper:
         """
         wait = WebDriverWait(driver, self.cfg.element_timeout)
         last_error: Optional[Exception] = None
-        for attempt in range(3):
+        attempts = 0
+        for _round in range(3):
             self._raise_if_cancelled(is_cancelled)
             try:
                 button = wait.until(
                     EC.presence_of_element_located((By.ID, NEXT_BUTTON_ID)))
-                button.click()
-                return
             except TimeoutException as exc:
                 context = self._describe_failure(driver)
                 candidates = self._dump_button_candidates(driver)
@@ -538,25 +636,38 @@ class TaaghcheScraper:
                     f'page: {context}. Candidate controls found: '
                     f'{", ".join(candidates)}'
                 ) from exc
-            except (StaleElementReferenceException, ElementClickInterceptedException) as exc:
-                last_error = exc
-                LOG.warning('page %d: next-page click attempt %d failed: %s',
-                            page, attempt + 1, exc)
-                self._sleep(1.0, is_cancelled)
+            before = self._canvas_fingerprint(driver)
+            for strategy_name, click in (
+                    ('native', self._native_click),
+                    ('scripted', self._scripted_click)):
+                self._raise_if_cancelled(is_cancelled)
+                attempts += 1
+                try:
+                    click(driver, button)
+                except (StaleElementReferenceException,
+                        ElementClickInterceptedException,
+                        ElementNotInteractableException) as exc:
+                    last_error = exc
+                    LOG.warning('page %d: %s click attempt %d failed: %s',
+                                page, strategy_name, attempts, exc)
+                    continue
+                if before is None or self._wait_for_canvas_change(driver, before):
+                    LOG.info('page %d: advanced via %s click (attempt %d)',
+                             page, strategy_name, attempts)
+                    return
+                LOG.warning('page %d: %s click was accepted but the page did '
+                            'not change', page, strategy_name)
+            self._sleep(1.0, is_cancelled)
 
-        # Last resort: a synthetic click that bypasses overlays.
-        try:
-            driver.execute_script(
-                f"document.getElementById('{NEXT_BUTTON_ID}').click();")
-            LOG.info('page %d: next-page click succeeded via JavaScript '
-                     'fallback', page)
-            return
-        except WebDriverException as exc:
-            raise RuntimeError(
-                f'page {page}: could not navigate to the next page after '
-                f'retries; the site may have lost the session or changed '
-                f'its markup'
-            ) from (last_error or exc)
+        context = self._describe_failure(driver)
+        candidates = self._dump_button_candidates(driver)
+        raise RuntimeError(
+            f'page {page}: the next-page button (#{NEXT_BUTTON_ID}) was '
+            f'found, but {attempts} click attempts (native and scripted) '
+            f'never advanced the page. The reader may be stuck (login wall, '
+            f'captcha, or changed markup). Context: {context}. Candidate '
+            f'controls found: {", ".join(candidates)}'
+        ) from last_error
 
     def _polite_delay(self, page: int, is_cancelled: Callable[[], bool]) -> None:
         delay = random.uniform(self.cfg.min_delay, self.cfg.max_delay)

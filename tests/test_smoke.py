@@ -121,6 +121,112 @@ def test_unusable_output_dir_reports_clearly():
         raise AssertionError('expected RuntimeError for an unusable folder')
 
 
+def test_click_next_survives_not_interactable_arrow():
+    """The mobile pager arrow is often not natively clickable
+    (ElementNotInteractableException — the 2.2.1 crash). The engine must fall
+    back to a scripted click and only accept it once the canvas changed."""
+    from selenium.common.exceptions import ElementNotInteractableException
+
+    from taghche_extractor.scraper import CaptureConfig, TaaghcheScraper
+
+    class FakeButton:
+        def click(self):
+            raise ElementNotInteractableException(
+                'Element <div id="___nextPageMobile"> could not be scrolled '
+                'into view')
+
+    class FakeDriver:
+        current_url = 'https://taaghche.com/ebook/123'
+        title = 'book — taaghche'
+
+        def __init__(self):
+            self.page = 0
+            self.script_clicks = 0
+
+        def find_element(self, by, value):
+            if value == '#canvas0':
+                return self
+            return FakeButton()
+
+        def find_elements(self, by, value):
+            return []
+
+        def execute_script(self, script, *args):
+            if 'toDataURL' in script:
+                return 'data:image/png;base64,AAAApage%dAAAA' % self.page
+            if 'arguments[0].click();' in script:
+                self.script_clicks += 1
+                self.page += 1  # the scripted click advances the reader
+            return None
+
+    cfg = CaptureConfig(output_dir=tempfile.gettempdir(), window_width=800,
+                        window_height=600, element_timeout=1.0)
+    scraper = TaaghcheScraper(cfg)
+    driver = FakeDriver()
+    scraper._click_next(driver, 0, lambda: False)
+    assert driver.script_clicks == 1, 'expected exactly one scripted click'
+    print('ok  not-interactable arrow -> recovered via scripted click')
+
+
+def test_click_next_reports_stuck_reader():
+    """A click the site silently swallows (page never changes) must end in a
+    clear 'never advanced' error instead of saving the wrong page."""
+    from taghche_extractor.scraper import CaptureConfig, TaaghcheScraper
+
+    class FakeButton:
+        def click(self):
+            pass  # native click "succeeds" but nothing happens
+
+    class FakeDriver:
+        current_url = 'https://taaghche.com/ebook/123'
+        title = 'book — taaghche'
+
+        def find_element(self, by, value):
+            if value == '#canvas0':
+                return self
+            return FakeButton()
+
+        def find_elements(self, by, value):
+            return []
+
+        def execute_script(self, script, *args):
+            if 'toDataURL' in script:
+                return 'data:image/png;base64,ALWAYS-SAME-IMAGE'
+            return None
+
+    cfg = CaptureConfig(output_dir=tempfile.gettempdir(), window_width=800,
+                        window_height=600, element_timeout=0.3)
+    scraper = TaaghcheScraper(cfg)
+    try:
+        scraper._click_next(FakeDriver(), 5, lambda: False)
+    except RuntimeError as exc:
+        assert 'never advanced' in str(exc), str(exc)
+        print('ok  stuck reader ->', str(exc)[:80], '...')
+    else:
+        raise AssertionError('expected RuntimeError for a stuck reader')
+
+
+def test_session_loss_detection():
+    """Session deaths are recognised for the restart-and-resume recovery."""
+    from selenium.common.exceptions import (
+        InvalidSessionIdException,
+        TimeoutException,
+        WebDriverException,
+    )
+
+    from taghche_extractor.scraper import TaaghcheScraper
+
+    assert TaaghcheScraper._is_session_loss(InvalidSessionIdException('x'))
+    assert TaaghcheScraper._is_session_loss(
+        WebDriverException('WebDriver session does not exist, or is not active'))
+    assert TaaghcheScraper._is_session_loss(
+        WebDriverException('session deleted because of crash'))
+    assert not TaaghcheScraper._is_session_loss(WebDriverException('boom'))
+    assert not TaaghcheScraper._is_session_loss(TimeoutException('t'))
+    assert not TaaghcheScraper._is_session_loss(RuntimeError('x'))
+    print('ok  session-loss detection')
+
+
 if __name__ == '__main__':
     test_render_rgba()
     test_render_rgb_no_alpha()
@@ -128,4 +234,7 @@ if __name__ == '__main__':
     test_build_pdf_rejects_empty()
     test_timeout_error_is_informative()
     test_unusable_output_dir_reports_clearly()
+    test_click_next_survives_not_interactable_arrow()
+    test_click_next_reports_stuck_reader()
+    test_session_loss_detection()
     print('\nAll smoke tests passed.')
