@@ -99,6 +99,11 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           if (-not "$env:RELEASE_TAG") { throw 'no release tag resolved' }
+          # Each upload's exit code is checked explicitly: the pwsh shell only
+          # propagates the LAST command's exit code, so a failed first upload
+          # would otherwise leave a green workflow with a missing asset.
           gh release upload "$env:RELEASE_TAG" TaghcheExtractor-windows-x64.zip --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release upload "$env:RELEASE_TAG" dist\TaghcheExtractor.exe --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "attached bundle + exe to $env:RELEASE_TAG"
