@@ -71,11 +71,15 @@ jobs:
           path: TaghcheExtractor-windows-x64.zip
           if-no-files-found: error
 
-      - name: Attach zip to the GitHub release
+      - name: Attach release assets to the GitHub release
         # Runs only for v* tag pushes; the release itself is created with
-        # its notes from CHANGELOG.md, this step hangs the binary on it.
+        # its notes from CHANGELOG.md, this step hangs the binaries on it:
+        # the full bundle zip and the standalone exe (needs Firefox or a
+        # portable firefox/ folder beside it).
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" TaghcheExtractor-windows-x64.zip --clobber
+        run: |
+          gh release upload "${{ github.ref_name }}" TaghcheExtractor-windows-x64.zip --clobber
+          gh release upload "${{ github.ref_name }}" dist\TaghcheExtractor.exe --clobber
